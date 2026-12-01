@@ -1,0 +1,6 @@
+{
+  "name": "SiaScan Informatika",
+  "description": "Aplikasi web presensi QR Code siswa berbasis webcam yang terintegrasi langsung dengan database penilaian di Google Sheets.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
