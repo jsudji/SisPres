@@ -81,6 +81,11 @@
   min-width: 18px;
 }
 
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
 @media print {
   body {
     background: #ffffff !important;
@@ -92,15 +97,34 @@
 
   .print-only-cards {
     display: grid !important;
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: 12mm !important;
+    justify-content: center !important;
+    gap: 5mm !important;
     padding: 0 !important;
+  }
+
+  .print-only-cards[data-orientation='landscape'] {
+    grid-template-columns: repeat(2, 9cm) !important;
+  }
+
+  .print-only-cards[data-orientation='portrait'] {
+    grid-template-columns: repeat(3, 5cm) !important;
   }
 
   .student-id-card {
     break-inside: avoid;
     page-break-inside: avoid;
-    border: 1px solid #cbd5e1 !important;
+    border: 0.35mm dashed #64748b !important;
     box-shadow: none !important;
+    border-radius: 2mm !important;
+  }
+
+  .student-id-card[data-orientation='landscape'] {
+    width: 9cm !important;
+    height: 5cm !important;
+  }
+
+  .student-id-card[data-orientation='portrait'] {
+    width: 5cm !important;
+    height: 9cm !important;
   }
 }

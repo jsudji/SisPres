@@ -37,6 +37,7 @@ export const StudentCardsView: React.FC<StudentCardsViewProps> = ({
   const [bulkCsv, setBulkCsv] = useState('');
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [classFilter, setClassFilter] = useState('ALL');
+  const [cardOrientation, setCardOrientation] = useState<'landscape' | 'portrait'>('landscape');
   const [qrDataUrls, setQrDataUrls] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -265,24 +266,52 @@ export const StudentCardsView: React.FC<StudentCardsViewProps> = ({
           </form>
         )}
 
-        {/* Filter Bar */}
-        <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+        {/* Filter & Ukuran Kartu Bar */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
           <p className="text-xs text-slate-500 font-mono tabular-nums">
-            Menampilkan {filteredStudents.length} dari {students.length} kartu siswa
+            Menampilkan {filteredStudents.length} dari {students.length} kartu siswa · Ukuran cetak{' '}
+            {cardOrientation === 'landscape' ? '9 × 5 cm (Horizontal)' : '5 × 9 cm (Vertikal)'}
           </p>
-          <select
-            aria-label="Filter Kelas Kartu"
-            value={classFilter}
-            onChange={(e) => setClassFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800"
-          >
-            <option value="ALL">Semua Kelas</option>
-            {classOptions.map((cls) => (
-              <option key={cls} value={cls}>
-                {cls}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setCardOrientation('landscape')}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                  cardOrientation === 'landscape'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                9 × 5 cm
+              </button>
+              <button
+                type="button"
+                onClick={() => setCardOrientation('portrait')}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                  cardOrientation === 'portrait'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                5 × 9 cm
+              </button>
+            </div>
+
+            <select
+              aria-label="Filter Kelas Kartu"
+              value={classFilter}
+              onChange={(e) => setClassFilter(e.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800"
+            >
+              <option value="ALL">Semua Kelas</option>
+              {classOptions.map((cls) => (
+                <option key={cls} value={cls}>
+                  {cls}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </section>
 
@@ -292,29 +321,41 @@ export const StudentCardsView: React.FC<StudentCardsViewProps> = ({
           Belum ada data siswa untuk dibuatkan kartu QR.
         </div>
       ) : (
-        <div className="print-only-cards grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+          data-orientation={cardOrientation}
+          className="print-only-cards flex flex-wrap justify-center gap-5"
+        >
           {filteredStudents.map((student) => (
             <article
               key={student.nis}
-              className="student-id-card flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4"
+              data-orientation={cardOrientation}
+              className={`student-id-card flex overflow-hidden rounded-lg border border-slate-300 bg-white ${
+                cardOrientation === 'landscape'
+                  ? 'h-[5cm] w-[9cm] flex-row items-center justify-between gap-3 px-4 py-3'
+                  : 'h-[9cm] w-[5cm] flex-col items-center justify-between px-3 py-4 text-center'
+              }`}
             >
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <p className="text-xs font-semibold tracking-wide text-blue-700">
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="text-[10px] font-semibold tracking-wide text-blue-700">
                   Kartu Presensi Informatika
                 </p>
-                <h3 className="truncate font-display text-base font-bold text-slate-900">
+                <h3 className="line-clamp-2 font-display text-sm leading-tight font-bold text-slate-900">
                   {student.nama}
                 </h3>
-                <p className="font-mono text-xs tabular-nums text-slate-600">
+                <p className="font-mono text-[11px] tabular-nums text-slate-700">
                   NIS: {student.nis}
                 </p>
-                <p className="text-xs text-slate-500">Kelas {student.kelas}</p>
+                <p className="text-[11px] text-slate-500">Kelas {student.kelas}</p>
 
-                <div className="no-print flex items-center gap-2 pt-2">
+                <div
+                  className={`no-print flex items-center gap-1.5 pt-1.5 ${
+                    cardOrientation === 'portrait' ? 'justify-center' : ''
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => handleDownloadQrPng(student)}
-                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
                   >
                     <Download className="h-3 w-3" />
                     <span>PNG</span>
@@ -325,7 +366,7 @@ export const StudentCardsView: React.FC<StudentCardsViewProps> = ({
                       onClick={() => onRequestDeleteStudent(student)}
                       disabled={isSyncing}
                       aria-label={`Hapus ${student.nama}`}
-                      className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                      className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
                     >
                       <Trash2 className="h-3 w-3" />
                       <span>Hapus</span>
@@ -334,16 +375,20 @@ export const StudentCardsView: React.FC<StudentCardsViewProps> = ({
                 </div>
               </div>
 
-              <div className="shrink-0 rounded-lg border border-slate-200 bg-white p-1.5">
+              <div className="shrink-0 rounded border border-slate-200 bg-white p-1">
                 {qrDataUrls[student.nis] ? (
                   <img
                     src={qrDataUrls[student.nis]}
                     alt={`QR Code ${student.nama}`}
-                    className="h-24 w-24 object-contain"
+                    className={
+                      cardOrientation === 'landscape'
+                        ? 'h-[3.2cm] w-[3.2cm] object-contain'
+                        : 'h-[3.5cm] w-[3.5cm] object-contain'
+                    }
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="flex h-24 w-24 items-center justify-center bg-slate-50 text-xs text-slate-400">
+                  <div className="flex h-[3.2cm] w-[3.2cm] items-center justify-center bg-slate-50 text-xs text-slate-400">
                     QR
                   </div>
                 )}
