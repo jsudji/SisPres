@@ -1,21 +1,660 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SiaScan Informatika — Presensi QR &amp; Penilaian Google Sheets</title>
-    <meta name="description" content="Aplikasi web presensi QR Code siswa berbasis webcam yang terintegrasi langsung dengan database penilaian di Google Sheets." />
-    <meta property="og:title" content="SiaScan Informatika — Presensi QR &amp; Penilaian Google Sheets" />
-    <meta property="og:description" content="Aplikasi web presensi QR Code siswa berbasis webcam yang terintegrasi langsung dengan database penilaian di Google Sheets." />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  </head>
-  <body class="bg-slate-50 text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SiaScan Informatika — Presensi QR Webcam</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; color: #0f172a; }
+    header { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { font-weight: 700; font-size: 18px; }
+    nav { display: flex; gap: 20px; }
+    nav button { background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 2px; font-size: 14px; font-weight: 600; color: #64748b; cursor: pointer; }
+    nav button.active { color: #0f172a; border-bottom-color: #1d4ed8; }
+    main { max-width: 1200px; margin: 24px auto; padding: 0 20px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    .grid-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 4px; }
+    input, select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }
+    .btn { padding: 9px 14px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none; }
+    .btn-primary { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+    .btn-primary:hover { background: #1e40af; }
+    .btn-danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .video-box { position: relative; width: 100%; aspect-ratio: 16/9; background: #020617; border-radius: 10px; overflow: hidden; margin-top: 12px; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 13px; }
+    video, canvas.overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    canvas.overlay { pointer-events: none; }
+    .banner { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; border: 1px solid #cbd5e1; }
+    .banner.ok { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    .banner.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .banner.err { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; text-align: left; }
+    th { font-size: 12px; color: #64748b; border-bottom-color: #e2e8f0; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; font-family: monospace; }
+    .cards-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+    .id-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; display: flex; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+    .id-card.landscape { width: 9cm; height: 5cm; flex-direction: row; justify-content: space-between; align-items: center; gap: 3mm; padding: 3.5mm 4mm; }
+    .id-card.portrait { width: 5cm; height: 9cm; flex-direction: column; justify-content: space-between; align-items: center; text-align: center; padding: 4mm 3.5mm; }
+    .id-card .info { min-width: 0; flex: 1; }
+    .id-card .kicker { font-size: 8.5pt; font-weight: 700; color: #1d4ed8; }
+    .id-card .nama { font-weight: 700; font-size: 10.5pt; line-height: 1.2; margin: 2px 0 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .id-card .meta { font-size: 8pt; color: #475569; line-height: 1.35; }
+    .id-card .nis { font-family: monospace; color: #0f172a; font-weight: 600; }
+    .id-card .email { font-size: 7pt; color: #64748b; word-break: break-all; margin-top: 2px; }
+    .qr-wrap { border: 1px solid #e2e8f0; border-radius: 4px; padding: 1.5mm; background: #fff; flex-shrink: 0; }
+    .id-card.landscape .qr-wrap svg { width: 31mm; height: 31mm; display: block; }
+    .id-card.portrait .qr-wrap svg { width: 35mm; height: 35mm; display: block; }
+    .list { list-style: none; padding: 0; margin: 10px 0 0; max-height: 260px; overflow-y: auto; }
+    .list li { padding: 8px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+    .muted { color: #64748b; font-size: 12px; }
+    .hidden { display: none !important; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal { background: #fff; border-radius: 12px; max-width: 480px; width: 100%; padding: 20px; border: 1px solid #e2e8f0; }
+    @page { size: A4; margin: 10mm; }
+    @media print {
+      header, .no-print { display: none !important; }
+      body { background: #fff; }
+      main { margin: 0; padding: 0; max-width: none; }
+      .cards-grid { display: grid !important; justify-content: center; gap: 5mm; }
+      .cards-grid.landscape { grid-template-columns: repeat(2, 9cm); }
+      .cards-grid.portrait { grid-template-columns: repeat(3, 5cm); }
+      .id-card { border: 0.35mm dashed #64748b; border-radius: 2mm; }
+    }
+  </style>
+</head>
+<body>
+  <header class="no-print">
+    <div class="brand">SiaScan Informatika</div>
+    <nav>
+      <button id="nav-scanner" class="active" onclick="switchTab('scanner')">Pindai QR</button>
+      <button id="nav-grades" onclick="switchTab('grades')">Buku Nilai</button>
+      <button id="nav-cards" onclick="switchTab('cards')">Kartu Siswa</button>
+    </nav>
+    <div class="row">
+      <a id="sheetLink" href="#" target="_blank" class="btn hidden">Buka Google Sheet</a>
+      <button class="btn" onclick="loadData()">Segarkan</button>
+    </div>
+  </header>
 
+  <main>
+    <!-- Koneksi Apps Script -->
+    <section class="card no-print" id="configBox">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <strong>Koneksi Google Apps Script</strong>
+        <span id="globalStatus" class="muted">Masukkan URL Web App Apps Script (/exec) dan Token API Anda.</span>
+      </div>
+      <form onsubmit="saveConfigAndLoad(event)" class="row">
+        <input id="apiUrl" type="url" required placeholder="https://script.google.com/macros/s/.../exec" style="flex:2; min-width:260px;" />
+        <input id="apiToken" type="password" required placeholder="Token API (mis. Informatika2026!)" style="flex:1; min-width:170px;" />
+        <button type="submit" class="btn btn-primary">Hubungkan</button>
+      </form>
+    </section>
+
+    <!-- TAB 1: SCANNER -->
+    <section id="tab-scanner">
+      <div class="card">
+        <div class="row" style="gap:14px;">
+          <div style="flex:2; min-width:220px;">
+            <label for="sesiSelect">Sesi / Pertemuan</label>
+            <input id="sesiSelect" type="text" value="Pertemuan 01 - Informatika" />
+          </div>
+          <div style="flex:1; min-width:140px;">
+            <label for="scanDate">Tanggal</label>
+            <input id="scanDate" type="date" />
+          </div>
+          <div style="flex:1; min-width:130px;">
+            <label for="defaultStatus">Status</label>
+            <select id="defaultStatus">
+              <option value="Hadir">Hadir</option>
+              <option value="Terlambat">Terlambat</option>
+              <option value="Izin">Izin</option>
+              <option value="Sakit">Sakit</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <strong>Pemindai Webcam (Laptop &amp; Eksternal)</strong>
+            <div class="row">
+              <select id="cameraSelect" onchange="switchCamera()" style="width:auto; max-width:210px;" class="hidden"></select>
+              <input id="qrImageInput" type="file" accept="image/*" class="hidden" onchange="scanUploadedImage(event)" />
+              <button class="btn" onclick="document.getElementById('qrImageInput').click()">Unggah QR</button>
+              <button id="camBtn" class="btn btn-primary" onclick="toggleCamera()">Aktifkan Kamera</button>
+            </div>
+          </div>
+
+          <div class="video-box">
+            <span id="camPlaceholder">Klik "Aktifkan Kamera" lalu pilih Webcam Laptop atau Webcam Eksternal</span>
+            <video id="video" playsinline muted class="hidden"></video>
+            <canvas id="overlay" class="overlay"></canvas>
+            <canvas id="workCanvas" class="hidden"></canvas>
+          </div>
+
+          <div id="scanBanner" class="banner hidden"></div>
+
+          <form onsubmit="handleManualInput(event)" class="row" style="margin-top:12px;">
+            <input id="manualNis" type="text" placeholder="Atau ketik NIS / hasil scanner USB lalu Enter..." style="flex:1;" />
+            <button type="submit" class="btn">Tambah ke Antrean</button>
+          </form>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="row" style="justify-content:space-between;">
+              <strong>Antrean Siap Simpan (<span id="queueCount">0</span>)</strong>
+              <button class="btn" onclick="clearQueue()">Bersihkan</button>
+            </div>
+            <ul id="queueList" class="list"></ul>
+            <button id="saveQueueBtn" class="btn btn-primary" style="width:100%; margin-top:12px;" disabled onclick="confirmSaveQueue()">
+              Simpan Presensi ke Google Sheets
+            </button>
+          </div>
+
+          <div class="card">
+            <strong>Tercatat Hari Ini (<span id="todayCount">0</span>)</strong>
+            <ul id="todayList" class="list"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: GRADEBOOK -->
+    <section id="tab-grades" class="hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+          <div>
+            <strong>Buku Nilai &amp; Rekap Kehadiran</strong>
+            <div class="muted">Kehadiran otomatis dihitung dari Log_Presensi (Bobot: 15% Hadir, 15% Aktif, 30% Tugas, 20% UTS, 20% UAS)</div>
+          </div>
+          <button id="saveGradesBtn" class="btn btn-primary" disabled onclick="confirmSaveGrades()">Simpan Perubahan Nilai</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>NIS</th><th>Nama</th><th>Kelas</th>
+                <th class="num">Hadir</th><th class="num">Sesi</th><th class="num">% Hadir</th>
+                <th class="num">Keaktifan</th><th class="num">Tugas</th><th class="num">UTS</th><th class="num">UAS</th>
+                <th class="num">Akhir</th><th class="num">Predikat</th>
+              </tr>
+            </thead>
+            <tbody id="gradesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STUDENT CARDS -->
+    <section id="tab-cards" class="hidden">
+      <div class="card no-print">
+        <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+          <div>
+            <strong>Kelola Siswa &amp; Cetak Kartu QR (5 × 9 cm)</strong>
+            <div class="muted">Atur Scale = 100% saat mencetak agar ukuran 5 × 9 cm pas.</div>
+          </div>
+          <div class="row">
+            <select id="cardSizeMode" onchange="renderCards()" style="width:auto;">
+              <option value="landscape">Horizontal (9 × 5 cm)</option>
+              <option value="portrait">Vertikal (5 × 9 cm)</option>
+            </select>
+            <select id="cardClassFilter" onchange="renderCards()" style="width:auto; min-width:140px;">
+              <option value="ALL">Semua Kelas</option>
+            </select>
+            <button class="btn" onclick="confirmSyncStudents()">Sinkronkan ke Rekap Nilai</button>
+            <button class="btn" onclick="confirmSeedSamples()">Isi 8 Siswa Contoh</button>
+            <button class="btn btn-primary" onclick="window.print()">Cetak Kartu QR / PDF</button>
+          </div>
+        </div>
+        <form onsubmit="confirmAddStudent(event)" class="row">
+          <input id="inNis" type="text" required placeholder="NIS" style="flex:1; min-width:110px;" />
+          <input id="inNama" type="text" required placeholder="Nama Lengkap" style="flex:2; min-width:170px;" />
+          <input id="inKelas" type="text" required placeholder="Kelas" style="flex:1; min-width:130px;" />
+          <input id="inEmail" type="email" placeholder="Email Siswa (opsional)" style="flex:1.5; min-width:170px;" />
+          <button type="submit" class="btn btn-primary">Tambah Siswa</button>
+        </form>
+      </div>
+      <div id="cardsGrid" class="cards-grid landscape"></div>
+    </section>
+  </main>
+
+  <div id="confirmModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3 id="modalTitle" style="margin:0 0 8px;">Konfirmasi</h3>
+      <p id="modalDesc" class="muted" style="font-size:13px; line-height:1.5; margin:0 0 14px;"></p>
+      <div class="row" style="justify-content:flex-end;">
+        <button class="btn" onclick="closeModal()">Batal</button>
+        <button id="modalConfirmBtn" class="btn btn-primary">Konfirmasi</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY_URL = 'siascan_gas_url';
+    const KEY_TOKEN = 'siascan_gas_token';
+    let state = { students: [], logs: [], grades: [] };
+    let queue = [];
+    let dirtyGrades = {};
+    let camStream = null;
+    let rafId = null;
+    let lastQr = { text: '', time: 0 };
+    let pendingModalAction = null;
+
+    document.getElementById('scanDate').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('apiUrl').value = localStorage.getItem(KEY_URL) || '';
+    document.getElementById('apiToken').value = localStorage.getItem(KEY_TOKEN) || '';
+
+    function setStatus(msg) { document.getElementById('globalStatus').textContent = msg; }
+
+    function switchTab(tab) {
+      ['scanner', 'grades', 'cards'].forEach((t) => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('nav-' + t).classList.toggle('active', t === tab);
+      });
+    }
+
+    function openModal(title, desc, onConfirm) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalDesc').textContent = desc;
+      pendingModalAction = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      pendingModalAction = null;
+    }
+
+    document.getElementById('modalConfirmBtn').onclick = () => {
+      if (pendingModalAction) pendingModalAction();
+      closeModal();
+    };
+
+    function getCreds() {
+      return {
+        url: document.getElementById('apiUrl').value.trim(),
+        token: document.getElementById('apiToken').value.trim(),
+      };
+    }
+
+    function saveConfigAndLoad(ev) {
+      ev.preventDefault();
+      const { url, token } = getCreds();
+      localStorage.setItem(KEY_URL, url);
+      localStorage.setItem(KEY_TOKEN, token);
+      loadData();
+    }
+
+    async function loadData() {
+      const { url, token } = getCreds();
+      if (!url || !token) return;
+      setStatus('Menyinkronkan data dengan Google Sheets...');
+      try {
+        const res = await fetch(`${url}?action=getData&token=${encodeURIComponent(token)}`);
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Gagal memuat data');
+        state = json.data;
+        dirtyGrades = {};
+        const link = document.getElementById('sheetLink');
+        link.href = state.spreadsheetUrl;
+        link.classList.remove('hidden');
+        setStatus(`Terhubung ke "${state.spreadsheetName}" · ${state.students.length} siswa terdaftar`);
+        renderAll();
+      } catch (err) {
+        setStatus('Gagal terhubung: ' + err.message);
+      }
+    }
+
+    async function postApi(action, extraBody) {
+      const { url, token } = getCreds();
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ token, action, ...extraBody }),
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Permintaan gagal');
+      return json;
+    }
+
+    function renderAll() {
+      renderQueue();
+      renderTodayLogs();
+      renderGrades();
+      populateClassFilter();
+      renderCards();
+    }
+
+    function populateClassFilter() {
+      const sel = document.getElementById('cardClassFilter');
+      const current = sel.value || 'ALL';
+      const classes = Array.from(new Set(state.students.map((s) => s.kelas).filter(Boolean))).sort();
+      sel.innerHTML = `<option value="ALL">Semua Kelas (${state.students.length})</option>` +
+        classes.map((c) => `<option value="${c}">${c}</option>`).join('');
+      if (classes.includes(current)) sel.value = current;
+    }
+
+    function parseQrText(raw) {
+      const t = (raw || '').trim();
+      if (!t) return null;
+      if (t.startsWith('{')) {
+        try {
+          const obj = JSON.parse(t);
+          if (obj.nis) return { nis: String(obj.nis).trim(), nama: obj.nama, kelas: obj.kelas };
+        } catch (_) {}
+      }
+      return { nis: t.split(/\r?\n/)[0].trim() };
+    }
+
+    function showBanner(type, text) {
+      const el = document.getElementById('scanBanner');
+      el.className = 'banner ' + type;
+      el.textContent = text;
+    }
+
+    function beep(ok) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = ok ? 920 : 420;
+        gain.gain.value = 0.08;
+        osc.start();
+        osc.stop(ctx.currentTime + 0.14);
+      } catch (_) {}
+    }
+
+    function processQrText(raw) {
+      const parsed = parseQrText(raw);
+      if (!parsed || !parsed.nis) { beep(false); return showBanner('err', 'QR Code tidak valid.'); }
+      const student = state.students.find((s) => s.nis.toLowerCase() === parsed.nis.toLowerCase());
+      const nis = student ? student.nis : parsed.nis;
+      const nama = student ? student.nama : (parsed.nama || `Siswa (${nis})`);
+      const kelas = student ? student.kelas : (parsed.kelas || '-');
+      const tanggal = document.getElementById('scanDate').value;
+      const sesi = document.getElementById('sesiSelect').value.trim() || 'Pertemuan';
+      const status = document.getElementById('defaultStatus').value;
+
+      const dupSheet = state.logs.some((l) => l.tanggal === tanggal && l.sesi === sesi && l.nis.toLowerCase() === nis.toLowerCase());
+      const dupQueue = queue.some((q) => q.tanggal === tanggal && q.sesi === sesi && q.nis.toLowerCase() === nis.toLowerCase());
+      if (dupSheet || dupQueue) { beep(false); return showBanner('warn', `${nama} (${nis}) sudah tercatat pada sesi ini.`); }
+
+      const waktu = new Date().toTimeString().slice(0, 8);
+      queue.unshift({ nis, nama, kelas, tanggal, waktu, sesi, status, keterangan: 'Scan QR Webcam' });
+      beep(true);
+      showBanner('ok', `Masuk antrean: ${nama} (${kelas}) · ${status} · ${waktu}`);
+      renderQueue();
+    }
+
+    async function startCameraWithDevice(deviceId) {
+      stopCamera();
+      const constraints = deviceId
+        ? { video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } } }
+        : { video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } };
+
+      camStream = await navigator.mediaDevices.getUserMedia(constraints);
+      const video = document.getElementById('video');
+      video.srcObject = camStream;
+      await video.play();
+      video.classList.remove('hidden');
+      document.getElementById('camPlaceholder').classList.add('hidden');
+      document.getElementById('camBtn').textContent = 'Matikan Kamera';
+      document.getElementById('camBtn').className = 'btn btn-danger';
+
+      const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+      const camSel = document.getElementById('cameraSelect');
+      if (devices.length > 0) {
+        const activeId = camStream.getVideoTracks()[0]?.getSettings()?.deviceId;
+        camSel.innerHTML = devices.map((d, i) => `<option value="${d.deviceId}">${d.label || 'Kamera ' + (i + 1)}</option>`).join('');
+        if (activeId) camSel.value = activeId;
+        camSel.classList.remove('hidden');
+      }
+      rafId = requestAnimationFrame(scanLoop);
+    }
+
+    async function toggleCamera() {
+      if (camStream) { stopCamera(); return; }
+      try {
+        await startCameraWithDevice(document.getElementById('cameraSelect').value || '');
+      } catch (e) {
+        showBanner('err', 'Kamera tidak dapat diakses: ' + e.message);
+      }
+    }
+
+    async function switchCamera() {
+      if (!camStream) return;
+      try {
+        await startCameraWithDevice(document.getElementById('cameraSelect').value);
+      } catch (e) {
+        showBanner('err', 'Gagal mengganti kamera: ' + e.message);
+      }
+    }
+
+    function stopCamera() {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (camStream) camStream.getTracks().forEach((t) => t.stop());
+      camStream = null;
+      document.getElementById('video').classList.add('hidden');
+      document.getElementById('camPlaceholder').classList.remove('hidden');
+      document.getElementById('camBtn').textContent = 'Aktifkan Kamera';
+      document.getElementById('camBtn').className = 'btn btn-primary';
+    }
+
+    function scanLoop() {
+      const video = document.getElementById('video');
+      const canvas = document.getElementById('workCanvas');
+      const overlay = document.getElementById('overlay');
+      if (video.readyState === video.HAVE_ENOUGH_DATA && video.videoWidth > 0) {
+        canvas.width = overlay.width = video.videoWidth;
+        canvas.height = overlay.height = video.videoHeight;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const oCtx = overlay.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(img.data, img.width, img.height);
+        oCtx.clearRect(0, 0, overlay.width, overlay.height);
+        if (code) {
+          const l = code.location;
+          oCtx.strokeStyle = '#16a34a';
+          oCtx.lineWidth = 4;
+          oCtx.beginPath();
+          oCtx.moveTo(l.topLeftCorner.x, l.topLeftCorner.y);
+          oCtx.lineTo(l.topRightCorner.x, l.topRightCorner.y);
+          oCtx.lineTo(l.bottomRightCorner.x, l.bottomRightCorner.y);
+          oCtx.lineTo(l.bottomLeftCorner.x, l.bottomLeftCorner.y);
+          oCtx.closePath();
+          oCtx.stroke();
+          const now = Date.now();
+          if (code.data !== lastQr.text || now - lastQr.time > 2400) {
+            lastQr = { text: code.data, time: now };
+            processQrText(code.data);
+          }
+        }
+      }
+      if (camStream) rafId = requestAnimationFrame(scanLoop);
+    }
+
+    function scanUploadedImage(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.width; c.height = img.height;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const code = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+          if (code) processQrText(code.data);
+          else showBanner('err', 'QR Code tidak ditemukan pada gambar.');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      ev.target.value = '';
+    }
+
+    function handleManualInput(ev) {
+      ev.preventDefault();
+      const input = document.getElementById('manualNis');
+      if (input.value.trim()) { processQrText(input.value); input.value = ''; }
+    }
+
+    function renderQueue() {
+      document.getElementById('queueCount').textContent = queue.length;
+      document.getElementById('saveQueueBtn').disabled = queue.length === 0;
+      document.getElementById('queueList').innerHTML = queue.length === 0
+        ? '<li class="muted">Antrean kosong.</li>'
+        : queue.map((q, idx) => `<li><div><strong>${q.nama}</strong><div class="muted">${q.nis} · ${q.kelas} · ${q.waktu} · ${q.status}</div></div><button class="btn" onclick="queue.splice(${idx},1);renderQueue();">Hapus</button></li>`).join('');
+    }
+
+    function clearQueue() { queue = []; renderQueue(); }
+
+    function confirmSaveQueue() {
+      if (queue.length === 0) return;
+      openModal(`Simpan ${queue.length} Presensi?`, 'Data akan ditulis ke Log_Presensi di Google Sheets.', async () => {
+        setStatus('Menyimpan presensi...');
+        try {
+          const res = await postApi('recordAttendance', { items: [...queue] });
+          queue = [];
+          state = res.data;
+          setStatus(`${res.addedCount} presensi tersimpan (${res.skippedCount} duplikat dilewati).`);
+          renderAll();
+        } catch (err) { setStatus('Gagal menyimpan: ' + err.message); }
+      });
+    }
+
+    function renderTodayLogs() {
+      const tanggal = document.getElementById('scanDate').value;
+      const sesi = document.getElementById('sesiSelect').value.trim();
+      const filtered = state.logs.filter((l) => l.tanggal === tanggal && (!sesi || l.sesi === sesi)).reverse();
+      document.getElementById('todayCount').textContent = filtered.length;
+      document.getElementById('todayList').innerHTML = filtered.length === 0
+        ? '<li class="muted">Belum ada presensi tercatat untuk sesi ini.</li>'
+        : filtered.map((l) => `<li><div><strong>${l.nama}</strong><div class="muted">${l.nis} · ${l.waktu} · ${l.status}</div></div></li>`).join('');
+    }
+
+    function renderGrades() {
+      document.getElementById('gradesBody').innerHTML = state.grades.map((g, idx) => `
+        <tr>
+          <td class="num" style="text-align:left;">${g.nis}</td>
+          <td><strong>${g.nama}</strong></td><td>${g.kelas}</td>
+          <td class="num">${g.totalHadir}</td>
+          <td class="num"><input type="number" value="${g.totalSesi}" style="width:58px;text-align:right;" onchange="markGrade(${idx}, 'totalSesi', this.value)" /></td>
+          <td class="num">${g.persentaseHadir}%</td>
+          <td class="num"><input type="number" value="${g.keaktifan}" style="width:62px;text-align:right;" onchange="markGrade(${idx}, 'keaktifan', this.value)" /></td>
+          <td class="num"><input type="number" value="${g.tugas}" style="width:62px;text-align:right;" onchange="markGrade(${idx}, 'tugas', this.value)" /></td>
+          <td class="num"><input type="number" value="${g.uts}" style="width:62px;text-align:right;" onchange="markGrade(${idx}, 'uts', this.value)" /></td>
+          <td class="num"><input type="number" value="${g.uas}" style="width:62px;text-align:right;" onchange="markGrade(${idx}, 'uas', this.value)" /></td>
+          <td class="num"><strong>${g.nilaiAkhir}</strong></td><td class="num"><strong>${g.predikat}</strong></td>
+        </tr>`).join('');
+      document.getElementById('saveGradesBtn').disabled = Object.keys(dirtyGrades).length === 0;
+    }
+
+    function markGrade(idx, field, val) {
+      const row = state.grades[idx];
+      row[field] = Number(val) || 0;
+      dirtyGrades[row.nis] = row;
+      document.getElementById('saveGradesBtn').disabled = false;
+    }
+
+    function confirmSaveGrades() {
+      const rows = Object.values(dirtyGrades);
+      if (rows.length === 0) return;
+      openModal(`Perbarui Nilai ${rows.length} Siswa?`, 'Perubahan akan langsung disimpan ke Rekap_Penilaian.', async () => {
+        setStatus('Memperbarui nilai...');
+        try {
+          const res = await postApi('saveGrades', { rows });
+          state = res.data;
+          dirtyGrades = {};
+          setStatus('Nilai berhasil diperbarui di Google Sheets.');
+          renderAll();
+        } catch (err) { setStatus('Gagal menyimpan nilai: ' + err.message); }
+      });
+    }
+
+    function renderCards() {
+      const mode = document.getElementById('cardSizeMode').value || 'landscape';
+      const filter = document.getElementById('cardClassFilter').value || 'ALL';
+      const list = filter === 'ALL' ? state.students : state.students.filter((s) => s.kelas === filter);
+      const grid = document.getElementById('cardsGrid');
+      grid.className = 'cards-grid ' + mode;
+      grid.innerHTML = list.map((s) => {
+        const qr = qrcode(0, 'M');
+        qr.addData(JSON.stringify({ nis: s.nis, nama: s.nama, kelas: s.kelas }));
+        qr.make();
+        return `
+          <div class="id-card ${mode}">
+            <div class="info">
+              <div class="kicker">Kartu Presensi Informatika</div>
+              <div class="nama">${s.nama}</div>
+              <div class="meta nis">NIS: ${s.nis}</div>
+              <div class="meta">Kelas ${s.kelas}</div>
+              ${s.emailSiswa ? `<div class="email">${s.emailSiswa}</div>` : ''}
+            </div>
+            <div class="qr-wrap">${qr.createSvgTag(3, 2)}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function confirmAddStudent(ev) {
+      ev.preventDefault();
+      const s = {
+        nis: document.getElementById('inNis').value.trim(),
+        nama: document.getElementById('inNama').value.trim(),
+        kelas: document.getElementById('inKelas').value.trim(),
+        emailSiswa: document.getElementById('inEmail').value.trim(),
+      };
+      openModal(`Tambahkan ${s.nama}?`, 'Siswa baru akan ditambahkan ke Daftar_Siswa dan Rekap_Penilaian.', async () => {
+        setStatus('Menambahkan siswa...');
+        try {
+          const res = await postApi('addStudents', { students: [s] });
+          state = res.data;
+          document.getElementById('inNis').value = '';
+          document.getElementById('inNama').value = '';
+          document.getElementById('inEmail').value = '';
+          setStatus('Siswa berhasil ditambahkan.');
+          renderAll();
+        } catch (err) { setStatus('Gagal: ' + err.message); }
+      });
+    }
+
+    function confirmSyncStudents() {
+      openModal('Sinkronkan Daftar_Siswa ke Rekap_Penilaian?', 'Siswa yang belum ada di Rekap_Penilaian akan dibuatkan baris rumusnya.', async () => {
+        setStatus('Menyinkronkan...');
+        try {
+          const res = await postApi('syncStudents', {});
+          state = res.data;
+          setStatus(`${res.synced} siswa disinkronkan.`);
+          renderAll();
+        } catch (err) { setStatus('Gagal: ' + err.message); }
+      });
+    }
+
+    function confirmSeedSamples() {
+      openModal('Tambahkan 8 Data Siswa Contoh?', 'Untuk uji coba kartu QR dan pemindaian webcam.', async () => {
+        setStatus('Menambahkan siswa contoh...');
+        try {
+          const res = await postApi('seedSamples', {});
+          state = res.data;
+          setStatus(`${res.added} siswa contoh ditambahkan.`);
+          renderAll();
+        } catch (err) { setStatus('Gagal: ' + err.message); }
+      });
+    }
+
+    if (localStorage.getItem(KEY_URL) && localStorage.getItem(KEY_TOKEN)) loadData();
+  </script>
+</body>
+</html>
