@@ -396,13 +396,16 @@
       renderQueue();
     }
 
-    async function startCameraWithDevice(deviceId) {
+async function startCameraWithDevice(deviceId) {
       stopCamera();
-      const constraints = deviceId
-        ? { video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } } }
-        : { video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } };
-
-      camStream = await navigator.mediaDevices.getUserMedia(constraints);
+      try {
+        const constraints = deviceId
+          ? { video: { deviceId: { exact: deviceId } } }
+          : { video: true };
+        camStream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (firstErr) {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      }
       const video = document.getElementById('video');
       video.srcObject = camStream;
       await video.play();
@@ -427,10 +430,10 @@
       try {
         await startCameraWithDevice(document.getElementById('cameraSelect').value || '');
       } catch (e) {
-        showBanner('err', 'Kamera tidak dapat diakses: ' + e.message);
+        const devs = navigator.mediaDevices ? (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput') : [];
+        showBanner('err', `Kamera tidak dapat diakses: ${e.message} (Kamera terdeteksi browser: ${devs.length})`);
       }
     }
-
     async function switchCamera() {
       if (!camStream) return;
       try {
